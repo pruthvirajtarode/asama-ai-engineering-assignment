@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -9,14 +10,25 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import agents, feedback, notifications, posts, routing, settings as settings_api
 from app.core.config import get_settings
-from app.core.database import engine, init_db
+from app.core.database import SessionLocal, engine, init_db
 from app.core.logging import configure_logging
+from app.services.seed_service import seed_demo_data_if_empty
+
+
+def _bootstrap_db() -> None:
+    init_db()
+    if os.environ.get("VERCEL") == "1" or os.environ.get("AUTO_SEED_DEMO") == "true":
+        db = SessionLocal()
+        try:
+            seed_demo_data_if_empty(db)
+        finally:
+            db.close()
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     configure_logging()
-    init_db()
+    _bootstrap_db()
     yield
 
 

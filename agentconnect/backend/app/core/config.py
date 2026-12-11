@@ -1,12 +1,17 @@
 """Application configuration powered by pydantic-settings."""
 
+import os
+import tempfile
 from functools import lru_cache
 from pathlib import Path
 from typing import List
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _BACKEND_DIR = Path(__file__).resolve().parent.parent.parent
-_DEFAULT_SQLITE_URL = f"sqlite:///{(_BACKEND_DIR / 'agentconnect.db').as_posix()}"
+if os.environ.get("VERCEL") == "1":
+    _DEFAULT_SQLITE_URL = f"sqlite:///{(Path(tempfile.gettempdir()) / 'agentconnect.db').as_posix()}"
+else:
+    _DEFAULT_SQLITE_URL = f"sqlite:///{(_BACKEND_DIR / 'agentconnect.db').as_posix()}"
 
 
 class Settings(BaseSettings):
