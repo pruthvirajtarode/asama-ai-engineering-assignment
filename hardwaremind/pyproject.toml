@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hardwaremind"
+version = "1.0.0"
+description = "Local, privacy-preserving Linux Hardware Q&A Assistant"
+requires-python = ">=3.10"
+dependencies = [
+    "typer>=0.12.5",
+    "rich>=13.8.0",
+    "pydantic>=2.9.0",
+    "httpx>=0.27.2",
+]
+
+[project.scripts]
+hardwaremind = "hardware_assistant.cli.app:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["hardware_assistant*"]

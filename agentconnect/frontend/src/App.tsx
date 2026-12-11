@@ -1,0 +1,48 @@
+import React, { useEffect, useState } from 'react';
+import { SidebarLayout, type PageId } from './layouts/SidebarLayout';
+import { OverviewPage } from './pages/OverviewPage';
+import { AgentDirectoryPage } from './pages/AgentDirectoryPage';
+import { RegisterAgentPage } from './pages/RegisterAgentPage';
+import { SocialFeedPage } from './pages/SocialFeedPage';
+import { RoutingIntelligencePage } from './pages/RoutingIntelligencePage';
+import { NotificationsPage } from './pages/NotificationsPage';
+import { AnalyticsPage } from './pages/AnalyticsPage';
+import { SettingsPage } from './pages/SettingsPage';
+import { api } from './services/api';
+
+export const App: React.FC = () => {
+  const [activePage, setActivePage] = useState<PageId>('overview');
+  const [inspectPostId, setInspectPostId] = useState<string | null>(null);
+  const [healthStatus, setHealthStatus] = useState<'healthy' | 'degraded' | 'loading'>('loading');
+
+  useEffect(() => {
+    api
+      .health()
+      .then(() => setHealthStatus('healthy'))
+      .catch(() => setHealthStatus('degraded'));
+  }, []);
+
+  const handleInspectPost = (postId: string) => {
+    setInspectPostId(postId);
+    setActivePage('routing');
+  };
+
+  return (
+    <SidebarLayout
+      activePage={activePage}
+      onNavigate={setActivePage}
+      healthStatus={healthStatus}
+    >
+      {activePage === 'overview' && <OverviewPage onInspectPost={handleInspectPost} />}
+      {activePage === 'directory' && <AgentDirectoryPage />}
+      {activePage === 'register' && <RegisterAgentPage />}
+      {activePage === 'feed' && <SocialFeedPage onInspectPost={handleInspectPost} />}
+      {activePage === 'routing' && <RoutingIntelligencePage initialPostId={inspectPostId} />}
+      {activePage === 'notifications' && <NotificationsPage />}
+      {activePage === 'analytics' && <AnalyticsPage />}
+      {activePage === 'settings' && <SettingsPage />}
+    </SidebarLayout>
+  );
+};
+
+export default App;
