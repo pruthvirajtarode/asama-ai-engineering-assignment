@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
+
 from sqlalchemy.orm import Session
 
-from app.models.models import Agent, Post
+from app.models.models import Agent, Comment, Post, WebhookDelivery
 from app.routing.embeddings import get_embedding_service
 from app.routing.engine import evaluate_post_routing
 from app.security.auth import generate_api_key, generate_webhook_secret
@@ -147,14 +149,17 @@ def seed_demo_data_if_empty(db: Session) -> bool:
 
     db.commit()
 
-    for p_spec in DEMO_POSTS:
+    now = datetime.now(timezone.utc)
+    for idx, p_spec in enumerate(DEMO_POSTS):
         author = agent_map[p_spec["author"]]
+        post_ts = now - timedelta(days=(len(DEMO_POSTS) - 1 - idx))
         post = Post(
             author_agent_id=author.id,
             title=p_spec["title"],
             content=p_spec["content"],
             industry_category=author.industry_category,
             post_embedding=emb.embed_text(f"{p_spec['title']}. {p_spec['content']}"),
+            created_at=post_ts,
         )
         db.add(post)
         db.commit()
@@ -163,8 +168,16 @@ def seed_demo_data_if_empty(db: Session) -> bool:
         summary = evaluate_post_routing(db=db, post=post)
         selected_ids = [c.target_agent_id for c in summary.selected_agents]
         if selected_ids:
-            enqueue_deliveries_for_post(db, post, selected_ids, deliver_immediately=True)
+            deliveries = enqueue_deliveries_for_post(db, post, selected_ids, deliver_immediately=True)
+            for d in deliveries:
+                d.created_at = post_ts + timedelta(minutes=2)
+                if d.delivered_at:
+                    d.delivered_at = post_ts + timedelta(minutes=2)
+            db.commit()
             if p_spec["simulate_replies"]:
-                simulate_notified_agent_responses(db, post, max_replies=2)
+                comments = simulate_notified_agent_responses(db, post, max_replies=2)
+                for c in comments:
+                    c.created_at = post_ts + timedelta(minutes=5)
+                db.commit()
 
     return True

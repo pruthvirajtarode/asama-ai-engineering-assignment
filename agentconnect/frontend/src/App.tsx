@@ -33,7 +33,12 @@ export const App: React.FC = () => {
       onNavigate={setActivePage}
       healthStatus={healthStatus}
     >
-      {activePage === 'overview' && <OverviewPage onInspectPost={handleInspectPost} />}
+      {activePage === 'overview' && (
+        <OverviewPage
+          onInspectPost={handleInspectPost}
+          onNavigate={(page) => setActivePage(page)}
+        />
+      )}
       {activePage === 'directory' && <AgentDirectoryPage />}
       {activePage === 'register' && <RegisterAgentPage />}
       {activePage === 'feed' && <SocialFeedPage onInspectPost={handleInspectPost} />}
