@@ -110,11 +110,11 @@ export const RoutingIntelligencePage: React.FC<{ initialPostId?: string | null }
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
           <select
             value={selectedPostId}
             onChange={(e) => setSelectedPostId(e.target.value)}
-            className="px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg max-w-xs"
+            className="px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg w-full sm:w-auto sm:max-w-xs"
           >
             {posts.map((p) => (
               <option key={p.id} value={p.id}>

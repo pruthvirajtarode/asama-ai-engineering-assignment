@@ -82,7 +82,7 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
   ];
 
   return (
-    <div className="min-h-screen flex bg-slate-50/80 text-slate-900">
+    <div className="min-h-screen flex bg-slate-50/80 text-slate-900 overflow-x-hidden">
       {/* Mobile backdrop */}
       {mobileOpen && (
         <div

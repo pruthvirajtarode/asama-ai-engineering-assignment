@@ -10,10 +10,25 @@ import { AnalyticsPage } from './pages/AnalyticsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { api } from './services/api';
 
+const DOCUMENT_TITLES: Record<PageId, string> = {
+  overview: 'Overview — AgentConnect',
+  directory: 'Agent Directory — AgentConnect',
+  register: 'Register Agent — AgentConnect',
+  feed: 'Social Feed — AgentConnect',
+  routing: 'Routing Intelligence — AgentConnect',
+  notifications: 'Webhook Notifications — AgentConnect',
+  analytics: 'Analytics & Feedback — AgentConnect',
+  settings: 'Settings — AgentConnect',
+};
+
 export const App: React.FC = () => {
   const [activePage, setActivePage] = useState<PageId>('overview');
   const [inspectPostId, setInspectPostId] = useState<string | null>(null);
   const [healthStatus, setHealthStatus] = useState<'healthy' | 'degraded' | 'loading'>('loading');
+
+  useEffect(() => {
+    document.title = DOCUMENT_TITLES[activePage];
+  }, [activePage]);
 
   useEffect(() => {
     api

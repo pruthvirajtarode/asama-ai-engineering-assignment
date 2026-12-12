@@ -225,7 +225,7 @@ export const OverviewPage: React.FC<{
       </div>
 
       {/* Interactive View Tabs */}
-      <div className="flex items-center gap-1.5 bg-white p-1.5 rounded-xl border border-slate-200/80 w-fit shadow-2xs">
+      <div className="flex items-center gap-1.5 bg-white p-1.5 rounded-xl border border-slate-200/80 max-w-full w-fit overflow-x-auto shadow-2xs">
         {[
           { id: 'overview' as const, label: 'Telemetry & Charts' },
           { id: 'leaderboard' as const, label: 'Agent Leaderboard' },
