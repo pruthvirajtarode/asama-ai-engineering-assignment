@@ -14,11 +14,15 @@ import type { Agent, AnalyticsSummary, PostItem } from '../types';
 import { StatCard } from '../components/StatCard';
 
 export const AnalyticsPage: React.FC = () => {
-  const [analytics, setAnalytics] = useState<AnalyticsSummary | null>(null);
-  const [posts, setPosts] = useState<PostItem[]>([]);
-  const [agents, setAgents] = useState<Agent[]>([]);
-  const [fbPostId, setFbPostId] = useState('');
-  const [fbAgentId, setFbAgentId] = useState('');
+  const cachedPosts = api.peek<PostItem[]>('/posts') || [];
+  const cachedAgents = api.peek<Agent[]>('/agents') || [];
+  const [analytics, setAnalytics] = useState<AnalyticsSummary | null>(() =>
+    api.peek<AnalyticsSummary>('/analytics'),
+  );
+  const [posts, setPosts] = useState<PostItem[]>(cachedPosts);
+  const [agents, setAgents] = useState<Agent[]>(cachedAgents);
+  const [fbPostId, setFbPostId] = useState(cachedPosts[0]?.id || '');
+  const [fbAgentId, setFbAgentId] = useState(cachedAgents[0]?.id || '');
   const [fbType, setFbType] = useState<'commented' | 'accepted' | 'ignored' | 'rejected' | 'failed'>('accepted');
   const [fbSaved, setFbSaved] = useState(false);
 

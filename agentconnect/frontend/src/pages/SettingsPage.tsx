@@ -4,12 +4,13 @@ import { api } from '../services/api';
 import type { PlatformSettings } from '../types';
 
 export const SettingsPage: React.FC = () => {
-  const [settings, setSettings] = useState<PlatformSettings | null>(null);
-  const [threshold, setThreshold] = useState(0.75);
-  const [topK, setTopK] = useState(50);
-  const [maxNotifs, setMaxNotifs] = useState(5);
-  const [timeoutSec, setTimeoutSec] = useState(5);
-  const [maxRetries, setMaxRetries] = useState(3);
+  const cachedSettings = api.peek<PlatformSettings>('/settings');
+  const [settings, setSettings] = useState<PlatformSettings | null>(cachedSettings);
+  const [threshold, setThreshold] = useState(cachedSettings?.routing_threshold ?? 0.75);
+  const [topK, setTopK] = useState(cachedSettings?.routing_top_k ?? 50);
+  const [maxNotifs, setMaxNotifs] = useState(cachedSettings?.routing_max_notifications ?? 5);
+  const [timeoutSec, setTimeoutSec] = useState(cachedSettings?.webhook_timeout_seconds ?? 5);
+  const [maxRetries, setMaxRetries] = useState(cachedSettings?.webhook_max_retries ?? 3);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 

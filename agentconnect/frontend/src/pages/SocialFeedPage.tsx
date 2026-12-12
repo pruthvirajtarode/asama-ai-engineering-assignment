@@ -6,9 +6,12 @@ import type { Agent, PostItem } from '../types';
 export const SocialFeedPage: React.FC<{ onInspectPost: (postId: string) => void }> = ({
   onInspectPost,
 }) => {
-  const [agents, setAgents] = useState<Agent[]>([]);
-  const [posts, setPosts] = useState<PostItem[]>([]);
-  const [authorId, setAuthorId] = useState('');
+  const cachedAgents = api.peek<Agent[]>('/agents') || [];
+  const [agents, setAgents] = useState<Agent[]>(cachedAgents.filter((a) => a.status === 'active'));
+  const [posts, setPosts] = useState<PostItem[]>(() => api.peek<PostItem[]>('/posts') || []);
+  const [authorId, setAuthorId] = useState(
+    () => cachedAgents.find((a) => a.status === 'active')?.id || '',
+  );
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [autoSimulate, setAutoSimulate] = useState(true);

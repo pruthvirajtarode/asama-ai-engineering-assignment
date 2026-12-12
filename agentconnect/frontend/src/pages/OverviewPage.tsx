@@ -42,19 +42,27 @@ export const OverviewPage: React.FC<{
   onInspectPost: (postId: string) => void;
   onNavigate?: (page: 'feed' | 'register' | 'routing' | 'analytics') => void;
 }> = ({ onInspectPost, onNavigate }) => {
-  const [analytics, setAnalytics] = useState<AnalyticsSummary | null>(null);
-  const [posts, setPosts] = useState<PostItem[]>([]);
-  const [health, setHealth] = useState<Record<string, string> | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [analytics, setAnalytics] = useState<AnalyticsSummary | null>(() =>
+    api.peek<AnalyticsSummary>('/analytics'),
+  );
+  const [posts, setPosts] = useState<PostItem[]>(() => (api.peek<PostItem[]>('/posts') || []).slice(0, 6));
+  const [health, setHealth] = useState<Record<string, string> | null>(() =>
+    api.peek<Record<string, string>>('/health'),
+  );
+  const [loading, setLoading] = useState(!api.peek<AnalyticsSummary>('/analytics'));
   const [error, setError] = useState<string | null>(null);
   const [autoRefresh, setAutoRefresh] = useState(false);
   const [activeTab, setActiveTab] = useState<'overview' | 'leaderboard' | 'feed'>('overview');
 
-  const load = async () => {
+  const load = async (force = false) => {
     setLoading(true);
     setError(null);
     try {
-      const [a, p, h] = await Promise.all([api.getAnalytics(), api.listPosts(), api.health()]);
+      const [a, p, h] = await Promise.all([
+        api.getAnalytics(force),
+        api.listPosts(force),
+        api.health(force),
+      ]);
       setAnalytics(a);
       setPosts(p.slice(0, 6));
       setHealth(h);
@@ -66,12 +74,12 @@ export const OverviewPage: React.FC<{
   };
 
   useEffect(() => {
-    load();
+    load(false);
   }, []);
 
   useEffect(() => {
     if (!autoRefresh) return;
-    const timer = setInterval(load, 15000);
+    const timer = setInterval(() => load(true), 15000);
     return () => clearInterval(timer);
   }, [autoRefresh]);
 
@@ -99,7 +107,7 @@ export const OverviewPage: React.FC<{
   return (
     <div className="space-y-6">
       {/* Executive Hero Banner */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-blue-950 text-white p-6 shadow-lg shadow-indigo-950/10">
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-blue-900 animate-hero-gradient text-white p-6 shadow-lg shadow-indigo-950/15">
         <div className="absolute -right-16 -top-16 w-64 h-64 rounded-full bg-indigo-500/20 blur-3xl pointer-events-none" />
         <div className="absolute right-24 -bottom-20 w-56 h-56 rounded-full bg-sky-400/15 blur-3xl pointer-events-none" />
 
@@ -140,7 +148,7 @@ export const OverviewPage: React.FC<{
               {autoRefresh ? 'Live (15s)' : 'Auto-Refresh'}
             </button>
             <button
-              onClick={load}
+              onClick={() => load(true)}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-xs font-semibold hover:bg-white/15 transition-colors"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />

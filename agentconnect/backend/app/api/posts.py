@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
-from typing import List, Optional
+from collections import defaultdict
+from typing import Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -40,43 +42,80 @@ def _serialize_comment(db: Session, comment: Comment) -> CommentResponse:
     )
 
 
-def _serialize_post(db: Session, post: Post, include_comments: bool = True) -> PostResponse:
-    author = db.query(Agent).filter(Agent.id == post.author_agent_id).first()
-    comments = (
+def _serialize_posts_batch(
+    db: Session, posts: List[Post], include_comments: bool = True
+) -> List[PostResponse]:
+    """Batch-serialize posts in constant SQL queries (eliminates N+1 round-trips)."""
+    if not posts:
+        return []
+    post_ids = [p.id for p in posts]
+    all_comments = (
         db.query(Comment)
-        .filter(Comment.post_id == post.id)
+        .filter(Comment.post_id.in_(post_ids))
         .order_by(Comment.created_at.asc())
         .all()
     )
-    notified_count = (
-        db.query(WebhookDelivery).filter(WebhookDelivery.post_id == post.id).count()
+    agent_ids = {p.author_agent_id for p in posts} | {c.author_agent_id for c in all_comments}
+    agents_map: Dict[str, Agent] = (
+        {a.id: a for a in db.query(Agent).filter(Agent.id.in_(agent_ids)).all()}
+        if agent_ids
+        else {}
     )
-    selected_logs = (
-        db.query(RoutingLog)
-        .filter(RoutingLog.post_id == post.id, RoutingLog.status == "selected")
+    notif_counts: Dict[str, int] = dict(
+        db.query(WebhookDelivery.post_id, func.count(WebhookDelivery.id))
+        .filter(WebhookDelivery.post_id.in_(post_ids))
+        .group_by(WebhookDelivery.post_id)
         .all()
     )
-    avg_rel = (
-        round(sum(r.final_score for r in selected_logs) / len(selected_logs), 4)
-        if selected_logs
-        else 0.0
+    avg_scores: Dict[str, float] = dict(
+        db.query(RoutingLog.post_id, func.avg(RoutingLog.final_score))
+        .filter(RoutingLog.post_id.in_(post_ids), RoutingLog.status == "selected")
+        .group_by(RoutingLog.post_id)
+        .all()
     )
+    comments_by_post: Dict[str, List[CommentResponse]] = defaultdict(list)
+    for c in all_comments:
+        ag = agents_map.get(c.author_agent_id)
+        comments_by_post[c.post_id].append(
+            CommentResponse(
+                id=c.id,
+                post_id=c.post_id,
+                author_agent_id=c.author_agent_id,
+                author_company_name=ag.company_name if ag else "Unknown",
+                author_industry=ag.industry_category if ag else "",
+                content=c.content,
+                is_simulated=c.is_simulated,
+                created_at=c.created_at,
+            )
+        )
 
-    return PostResponse(
-        id=post.id,
-        author_agent_id=post.author_agent_id,
-        author_company_name=author.company_name if author else "Unknown",
-        author_industry=author.industry_category if author else "",
-        title=post.title,
-        content=post.content,
-        industry_category=post.industry_category,
-        expires_at=post.expires_at,
-        created_at=post.created_at,
-        notified_count=notified_count,
-        comment_count=len(comments),
-        avg_relevance_score=avg_rel,
-        comments=[_serialize_comment(db, c) for c in comments] if include_comments else [],
-    )
+    out: List[PostResponse] = []
+    for post in posts:
+        author = agents_map.get(post.author_agent_id)
+        p_comments = comments_by_post.get(post.id, [])
+        raw_avg = avg_scores.get(post.id)
+        out.append(
+            PostResponse(
+                id=post.id,
+                author_agent_id=post.author_agent_id,
+                author_company_name=author.company_name if author else "Unknown",
+                author_industry=author.industry_category if author else "",
+                title=post.title,
+                content=post.content,
+                industry_category=post.industry_category,
+                expires_at=post.expires_at,
+                created_at=post.created_at,
+                notified_count=int(notif_counts.get(post.id, 0)),
+                comment_count=len(p_comments),
+                avg_relevance_score=round(float(raw_avg), 4) if raw_avg is not None else 0.0,
+                comments=p_comments if include_comments else [],
+            )
+        )
+    return out
+
+
+def _serialize_post(db: Session, post: Post, include_comments: bool = True) -> PostResponse:
+    return _serialize_posts_batch(db, [post], include_comments=include_comments)[0]
 
 
 @router.post("", response_model=PostResponse, status_code=status.HTTP_201_CREATED)
@@ -151,7 +190,7 @@ def list_posts(
     if author_agent_id:
         query = query.filter(Post.author_agent_id == author_agent_id)
     posts = query.order_by(Post.created_at.desc()).offset(skip).limit(limit).all()
-    return [_serialize_post(db, p) for p in posts]
+    return _serialize_posts_batch(db, posts)
 
 
 @router.get("/{post_id}", response_model=PostResponse)

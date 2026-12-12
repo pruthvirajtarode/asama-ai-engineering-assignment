@@ -5,7 +5,9 @@ import type { WebhookDelivery } from '../types';
 import { StatusBadge } from '../components/StatCard';
 
 export const NotificationsPage: React.FC = () => {
-  const [deliveries, setDeliveries] = useState<WebhookDelivery[]>([]);
+  const [deliveries, setDeliveries] = useState<WebhookDelivery[]>(
+    () => api.peek<WebhookDelivery[]>('/notifications') || [],
+  );
   const [filter, setFilter] = useState('');
   const [retryingId, setRetryingId] = useState<string | null>(null);
 

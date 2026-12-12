@@ -7,9 +7,13 @@ import { StatusBadge } from '../components/StatCard';
 export const RoutingIntelligencePage: React.FC<{ initialPostId?: string | null }> = ({
   initialPostId,
 }) => {
-  const [posts, setPosts] = useState<PostItem[]>([]);
-  const [selectedPostId, setSelectedPostId] = useState<string>(initialPostId || '');
-  const [summary, setSummary] = useState<RoutingPipelineSummary | null>(null);
+  const cachedPosts = api.peek<PostItem[]>('/posts') || [];
+  const defaultPostId = initialPostId || cachedPosts[0]?.id || '';
+  const [posts, setPosts] = useState<PostItem[]>(cachedPosts);
+  const [selectedPostId, setSelectedPostId] = useState<string>(defaultPostId);
+  const [summary, setSummary] = useState<RoutingPipelineSummary | null>(() =>
+    defaultPostId ? api.peek<RoutingPipelineSummary>(`/routing/post/${defaultPostId}`) : null,
+  );
   const [threshold, setThreshold] = useState<number>(0.75);
   const [maxNotifs, setMaxNotifs] = useState<number>(5);
   const [loading, setLoading] = useState(false);

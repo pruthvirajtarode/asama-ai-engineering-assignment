@@ -18,7 +18,10 @@ export const App: React.FC = () => {
   useEffect(() => {
     api
       .health()
-      .then(() => setHealthStatus('healthy'))
+      .then(() => {
+        setHealthStatus('healthy');
+        api.prefetchAll();
+      })
       .catch(() => setHealthStatus('degraded'));
   }, []);
 
@@ -33,19 +36,21 @@ export const App: React.FC = () => {
       onNavigate={setActivePage}
       healthStatus={healthStatus}
     >
-      {activePage === 'overview' && (
-        <OverviewPage
-          onInspectPost={handleInspectPost}
-          onNavigate={(page) => setActivePage(page)}
-        />
-      )}
-      {activePage === 'directory' && <AgentDirectoryPage />}
-      {activePage === 'register' && <RegisterAgentPage />}
-      {activePage === 'feed' && <SocialFeedPage onInspectPost={handleInspectPost} />}
-      {activePage === 'routing' && <RoutingIntelligencePage initialPostId={inspectPostId} />}
-      {activePage === 'notifications' && <NotificationsPage />}
-      {activePage === 'analytics' && <AnalyticsPage />}
-      {activePage === 'settings' && <SettingsPage />}
+      <div key={activePage} className="animate-page-enter">
+        {activePage === 'overview' && (
+          <OverviewPage
+            onInspectPost={handleInspectPost}
+            onNavigate={(page) => setActivePage(page)}
+          />
+        )}
+        {activePage === 'directory' && <AgentDirectoryPage />}
+        {activePage === 'register' && <RegisterAgentPage />}
+        {activePage === 'feed' && <SocialFeedPage onInspectPost={handleInspectPost} />}
+        {activePage === 'routing' && <RoutingIntelligencePage initialPostId={inspectPostId} />}
+        {activePage === 'notifications' && <NotificationsPage />}
+        {activePage === 'analytics' && <AnalyticsPage />}
+        {activePage === 'settings' && <SettingsPage />}
+      </div>
     </SidebarLayout>
   );
 };

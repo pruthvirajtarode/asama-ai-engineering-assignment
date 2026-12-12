@@ -5,7 +5,7 @@ import type { Agent } from '../types';
 import { StatusBadge } from '../components/StatCard';
 
 export const AgentDirectoryPage: React.FC = () => {
-  const [agents, setAgents] = useState<Agent[]>([]);
+  const [agents, setAgents] = useState<Agent[]>(() => api.peek<Agent[]>('/agents') || []);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [editing, setEditing] = useState<Agent | null>(null);

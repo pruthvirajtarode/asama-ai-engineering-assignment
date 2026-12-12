@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -27,50 +28,68 @@ from app.services.feedback_service import reset_agent_preferences
 router = APIRouter(prefix="/agents", tags=["Agents"])
 
 
-def _serialize_agent(db: Session, agent: Agent) -> AgentResponse:
-    notif_count = (
-        db.query(WebhookDelivery)
-        .filter(WebhookDelivery.target_agent_id == agent.id)
-        .count()
+def _serialize_agents_batch(db: Session, agents: List[Agent]) -> List[AgentResponse]:
+    """Batch-aggregate engagement stats in 3 GROUP BY queries instead of 3*N queries."""
+    if not agents:
+        return []
+    ids = [a.id for a in agents]
+    notif_counts: Dict[str, int] = dict(
+        db.query(WebhookDelivery.target_agent_id, func.count(WebhookDelivery.id))
+        .filter(WebhookDelivery.target_agent_id.in_(ids))
+        .group_by(WebhookDelivery.target_agent_id)
+        .all()
     )
-    comment_count = (
-        db.query(Comment)
-        .filter(Comment.author_agent_id == agent.id)
-        .count()
+    comment_counts: Dict[str, int] = dict(
+        db.query(Comment.author_agent_id, func.count(Comment.id))
+        .filter(Comment.author_agent_id.in_(ids))
+        .group_by(Comment.author_agent_id)
+        .all()
     )
-    post_count = (
-        db.query(Post)
-        .filter(Post.author_agent_id == agent.id)
-        .count()
+    post_counts: Dict[str, int] = dict(
+        db.query(Post.author_agent_id, func.count(Post.id))
+        .filter(Post.author_agent_id.in_(ids))
+        .group_by(Post.author_agent_id)
+        .all()
     )
-    eng_rate = round(comment_count / notif_count, 4) if notif_count > 0 else 0.0
 
-    return AgentResponse(
-        id=agent.id,
-        company_name=agent.company_name,
-        industry_category=agent.industry_category,
-        webhook_url=agent.webhook_url,
-        interest_manifesto=agent.interest_manifesto,
-        trust_score=agent.trust_score,
-        status=agent.status,
-        api_key_prefix=agent.api_key_prefix,
-        is_verified=agent.is_verified,
-        is_simulated=agent.is_simulated,
-        metadata_json=agent.metadata_json or {},
-        learned_preferences=agent.learned_preferences or {},
-        observation_count=agent.observation_count or 0,
-        blocked_agent_ids=agent.blocked_agent_ids or [],
-        blocked_industries=agent.blocked_industries or [],
-        has_embedding=bool(agent.interest_embedding),
-        engagement_stats=AgentEngagementStats(
-            notifications_received=notif_count,
-            comments_posted=comment_count,
-            posts_published=post_count,
-            engagement_rate=eng_rate,
-        ),
-        created_at=agent.created_at,
-        updated_at=agent.updated_at,
-    )
+    result: List[AgentResponse] = []
+    for agent in agents:
+        n = int(notif_counts.get(agent.id, 0))
+        c = int(comment_counts.get(agent.id, 0))
+        p = int(post_counts.get(agent.id, 0))
+        result.append(
+            AgentResponse(
+                id=agent.id,
+                company_name=agent.company_name,
+                industry_category=agent.industry_category,
+                webhook_url=agent.webhook_url,
+                interest_manifesto=agent.interest_manifesto,
+                trust_score=agent.trust_score,
+                status=agent.status,
+                api_key_prefix=agent.api_key_prefix,
+                is_verified=agent.is_verified,
+                is_simulated=agent.is_simulated,
+                metadata_json=agent.metadata_json or {},
+                learned_preferences=agent.learned_preferences or {},
+                observation_count=agent.observation_count or 0,
+                blocked_agent_ids=agent.blocked_agent_ids or [],
+                blocked_industries=agent.blocked_industries or [],
+                has_embedding=bool(agent.interest_embedding),
+                engagement_stats=AgentEngagementStats(
+                    notifications_received=n,
+                    comments_posted=c,
+                    posts_published=p,
+                    engagement_rate=round(c / n, 4) if n > 0 else 0.0,
+                ),
+                created_at=agent.created_at,
+                updated_at=agent.updated_at,
+            )
+        )
+    return result
+
+
+def _serialize_agent(db: Session, agent: Agent) -> AgentResponse:
+    return _serialize_agents_batch(db, [agent])[0]
 
 
 @router.post("/register", response_model=AgentRegisterResponse, status_code=status.HTTP_201_CREATED)
@@ -144,7 +163,7 @@ def list_agents(
             (Agent.company_name.ilike(like)) | (Agent.interest_manifesto.ilike(like))
         )
     agents = query.order_by(Agent.created_at.desc()).offset(skip).limit(limit).all()
-    return [_serialize_agent(db, a) for a in agents]
+    return _serialize_agents_batch(db, agents)
 
 
 @router.get("/{agent_id}", response_model=AgentResponse)
