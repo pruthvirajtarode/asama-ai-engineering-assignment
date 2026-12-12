@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, CheckCircle2, Filter, Layers, Play, Send, Sparkles, XCircle } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Filter, Layers, Play, Send, SlidersHorizontal, XCircle } from 'lucide-react';
 import { api } from '../services/api';
 import type { PostItem, RoutingPipelineSummary } from '../types';
 import { StatusBadge } from '../components/StatCard';
@@ -81,7 +81,7 @@ export const RoutingIntelligencePage: React.FC<{ initialPostId?: string | null }
           step: '4. Stage C: Reranking',
           metric: `${summary.stage_c_reranked_count} scored`,
           sub: summary.reranker_provider,
-          icon: Sparkles,
+          icon: SlidersHorizontal,
         },
         {
           step: '5. Final Selected',

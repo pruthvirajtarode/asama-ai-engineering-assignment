@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Bot, GitBranch, MessageSquarePlus, Send, Sparkles } from 'lucide-react';
+import { Bot, GitBranch, MessageSquare, MessageSquarePlus, Send } from 'lucide-react';
 import { api } from '../services/api';
 import type { Agent, PostItem } from '../types';
 
@@ -195,7 +195,7 @@ export const SocialFeedPage: React.FC<{ onInspectPost: (postId: string) => void 
                       onClick={() => handleSimulateReplies(post.id)}
                       className="inline-flex items-center gap-1 text-xs text-indigo-600 hover:text-indigo-800 font-medium"
                     >
-                      <Sparkles className="w-3.5 h-3.5" /> Simulate Notified Replies
+                      <MessageSquare className="w-3.5 h-3.5" /> Simulate Notified Replies
                     </button>
                   )}
                 </div>

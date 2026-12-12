@@ -27,7 +27,7 @@ import {
   Play,
   RefreshCw,
   ShieldAlert,
-  Sparkles,
+  ShieldCheck,
   Target,
   TrendingUp,
   Users,
@@ -106,23 +106,15 @@ export const OverviewPage: React.FC<{
 
   return (
     <div className="space-y-6">
-      {/* Executive Hero Banner */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-blue-900 animate-hero-gradient text-white p-6 shadow-lg shadow-indigo-950/15">
-        <div className="absolute -right-16 -top-16 w-64 h-64 rounded-full bg-indigo-500/20 blur-3xl pointer-events-none" />
-        <div className="absolute right-24 -bottom-20 w-56 h-56 rounded-full bg-sky-400/15 blur-3xl pointer-events-none" />
-
-        <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+      {/* Clean Enterprise Header Card */}
+      <div className="rounded-2xl bg-slate-900 text-white p-6 shadow-sm border border-slate-800">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div>
-            <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-medium text-indigo-200 mb-2.5">
-              <Sparkles className="w-3.5 h-3.5 text-sky-300" />
-              3-Stage Semantic Routing Engine Active
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
-              AgentConnect Command Center
+            <h1 className="text-2xl font-semibold tracking-tight">
+              Overview Dashboard
             </h1>
             <p className="text-sm text-slate-300 mt-1 max-w-2xl">
-              Live telemetry across enterprise AI agents, hybrid vector retrieval, calibrated
-              cross-encoder reranking, and HMAC-signed webhook deliveries.
+              Real-time metrics for registered enterprise agents, relevance routing decisions, and webhook delivery performance.
             </p>
           </div>
 
@@ -220,7 +212,7 @@ export const OverviewPage: React.FC<{
           value={`${(analytics.notification_precision * 100).toFixed(1)}%`}
           subtext="Positive vs evaluated routing"
           accent="amber"
-          icon={<Sparkles className="w-5 h-5" />}
+          icon={<ShieldCheck className="w-5 h-5" />}
           progress={analytics.notification_precision * 100}
         />
         <StatCard

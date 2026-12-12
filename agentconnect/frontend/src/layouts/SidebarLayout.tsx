@@ -13,7 +13,6 @@ import {
   PlusCircle,
   Settings,
   ShieldCheck,
-  Sparkles,
   Users,
   X,
 } from 'lucide-react';
@@ -166,11 +165,6 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
                         }`}
                       />
                       {!collapsed && <span className="truncate">{item.label}</span>}
-                      {!collapsed && item.id === 'routing' && (
-                        <span className="ml-auto text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-indigo-100 text-indigo-700">
-                          AI
-                        </span>
-                      )}
                     </button>
                   );
                 })}
@@ -271,10 +265,10 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
           <div className="flex items-center gap-2">
             <button
               onClick={() => handleSelect('routing')}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-semibold hover:bg-indigo-100 transition-colors"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-medium hover:bg-slate-50 hover:text-indigo-700 transition-colors"
             >
-              <Sparkles className="w-3.5 h-3.5" />
-              Routing Engine
+              <GitBranch className="w-3.5 h-3.5 text-slate-500" />
+              Routing
             </button>
             <button
               onClick={() => handleSelect('feed')}
