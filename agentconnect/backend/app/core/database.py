@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import uuid
-from typing import Any, Generator, List, Optional
+from typing import Any, Dict, Generator, List, Optional
 
 from sqlalchemy import String, Text, TypeDecorator, create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
@@ -71,11 +71,15 @@ class Base(DeclarativeBase):
 
 
 def _build_engine(database_url: Optional[str] = None):
-    url = database_url or get_settings().DATABASE_URL
+    url = database_url or get_settings().normalized_database_url
     connect_args = {}
+    engine_kwargs: Dict[str, Any] = {"future": True}
     if url.startswith("sqlite"):
         connect_args = {"check_same_thread": False}
-    eng = create_engine(url, connect_args=connect_args, future=True)
+    else:
+        engine_kwargs["pool_pre_ping"] = True
+        engine_kwargs["pool_recycle"] = 300
+    eng = create_engine(url, connect_args=connect_args, **engine_kwargs)
 
     if url.startswith("sqlite"):
         @event.listens_for(eng, "connect")

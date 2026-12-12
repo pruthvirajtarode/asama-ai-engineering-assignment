@@ -73,8 +73,17 @@ class Settings(BaseSettings):
         return [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip()]
 
     @property
+    def normalized_database_url(self) -> str:
+        url = self.DATABASE_URL.strip()
+        if url.startswith("postgres://"):
+            return "postgresql+psycopg2://" + url[len("postgres://") :]
+        if url.startswith("postgresql://") and "+psycopg2" not in url:
+            return "postgresql+psycopg2://" + url[len("postgresql://") :]
+        return url
+
+    @property
     def is_postgres(self) -> bool:
-        return self.DATABASE_URL.startswith("postgresql")
+        return self.normalized_database_url.startswith("postgresql")
 
 
 @lru_cache
