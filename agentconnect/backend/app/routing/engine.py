@@ -80,8 +80,9 @@ def evaluate_post_routing(
 
     candidate_details: List[RoutingCandidateDetail] = []
     selected_details: List[RoutingCandidateDetail] = []
+    logs_to_insert: List[RoutingLog] = []
 
-    # Persist Stage C results (selected + rejected)
+    # Build Stage C results (selected + rejected) in memory, then batch-insert once
     for item in stage_c_results:
         log_row = RoutingLog(
             post_id=post.id,
@@ -98,8 +99,7 @@ def evaluate_post_routing(
             explanation=item.explanation,
         )
         if persist_logs:
-            db.add(log_row)
-            db.flush()
+            logs_to_insert.append(log_row)
 
         detail = RoutingCandidateDetail(
             id=log_row.id,
@@ -123,7 +123,7 @@ def evaluate_post_routing(
         if item.status == "selected":
             selected_details.append(detail)
 
-    # Persist Stage A filtered-out records so dashboard shows full transparency
+    # Build Stage A filtered-out records so dashboard shows full transparency
     for filtered in stage_a.filtered_out:
         log_row = RoutingLog(
             post_id=post.id,
@@ -140,8 +140,7 @@ def evaluate_post_routing(
             explanation=filtered.explanation,
         )
         if persist_logs:
-            db.add(log_row)
-            db.flush()
+            logs_to_insert.append(log_row)
 
         candidate_details.append(
             RoutingCandidateDetail(
@@ -165,6 +164,7 @@ def evaluate_post_routing(
         )
 
     if persist_logs:
+        db.add_all(logs_to_insert)
         db.commit()
 
     author = db.query(Agent).filter(Agent.id == post.author_agent_id).first()

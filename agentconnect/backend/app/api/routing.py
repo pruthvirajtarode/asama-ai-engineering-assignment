@@ -195,6 +195,30 @@ def get_post_routing_breakdown(post_id: str, db: Session = Depends(get_db)):
         .all()
     )
 
+    serialized_deliveries = [
+        WebhookDeliveryResponse(
+            id=d.id,
+            post_id=d.post_id,
+            post_title=post.title,
+            target_agent_id=d.target_agent_id,
+            target_company_name=all_agents[d.target_agent_id].company_name
+            if d.target_agent_id in all_agents
+            else "Unknown",
+            target_webhook_url=all_agents[d.target_agent_id].webhook_url
+            if d.target_agent_id in all_agents
+            else "",
+            idempotency_key=d.idempotency_key,
+            delivery_status=d.delivery_status,
+            attempts=d.attempts,
+            response_code=d.response_code,
+            last_error=d.last_error,
+            next_retry_at=d.next_retry_at,
+            delivered_at=d.delivered_at,
+            created_at=d.created_at,
+        )
+        for d in deliveries
+    ]
+
     return RoutingPipelineSummary(
         post_id=post.id,
         post_title=post.title,
@@ -215,5 +239,5 @@ def get_post_routing_breakdown(post_id: str, db: Session = Depends(get_db)):
         latency_ms=0.0,
         candidates=candidates,
         selected_agents=selected,
-        deliveries=[_serialize_delivery(db, d) for d in deliveries],
+        deliveries=serialized_deliveries,
     )

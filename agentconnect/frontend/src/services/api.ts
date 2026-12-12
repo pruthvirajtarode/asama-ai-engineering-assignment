@@ -101,12 +101,18 @@ export const api = {
     return data;
   },
 
-  // Warm all tabs in background so switching tabs is instantaneous
+  // Warm all tabs + latest post's routing pipeline in background so every tab opens instantly
   prefetchAll: () => {
+    void cachedGet<PostItem[]>('/posts')
+      .then((posts) => {
+        if (posts[0]?.id) {
+          void cachedGet<RoutingPipelineSummary>(`/routing/post/${posts[0].id}`).catch(() => {});
+        }
+      })
+      .catch(() => {});
     void Promise.allSettled([
       cachedGet<AnalyticsSummary>('/analytics'),
       cachedGet<Agent[]>('/agents'),
-      cachedGet<PostItem[]>('/posts'),
       cachedGet<WebhookDelivery[]>('/notifications'),
       cachedGet<PlatformSettings>('/settings'),
     ]);

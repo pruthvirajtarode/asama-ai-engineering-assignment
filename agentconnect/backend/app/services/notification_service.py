@@ -84,66 +84,72 @@ def enqueue_deliveries_for_post(
     selected_agent_ids: List[str],
     deliver_immediately: bool = True,
 ) -> List[WebhookDelivery]:
-    """Create idempotent WebhookDelivery records for selected agents and dispatch them."""
+    """Create idempotent WebhookDelivery records in batch and dispatch them efficiently."""
+    if not selected_agent_ids:
+        return []
+
     author = db.query(Agent).filter(Agent.id == post.author_agent_id).first()
+    idem_keys = [f"notif:{post.id}:{tid}" for tid in selected_agent_ids]
+    existing_map = {
+        d.idempotency_key: d
+        for d in db.query(WebhookDelivery)
+        .filter(WebhookDelivery.idempotency_key.in_(idem_keys))
+        .all()
+    }
+    logs_map = {
+        r.target_agent_id: r
+        for r in db.query(RoutingLog)
+        .filter(RoutingLog.post_id == post.id, RoutingLog.target_agent_id.in_(selected_agent_ids))
+        .all()
+    }
+
     deliveries: List[WebhookDelivery] = []
+    new_deliveries: List[WebhookDelivery] = []
 
-    for target_id in selected_agent_ids:
-        idempotency_key = f"notif:{post.id}:{target_id}"
-        existing = (
-            db.query(WebhookDelivery)
-            .filter(WebhookDelivery.idempotency_key == idempotency_key)
-            .first()
-        )
-        if existing:
-            deliveries.append(existing)
+    for target_id, idem_key in zip(selected_agent_ids, idem_keys):
+        if idem_key in existing_map:
+            deliveries.append(existing_map[idem_key])
             continue
-
-        log_row = (
-            db.query(RoutingLog)
-            .filter(RoutingLog.post_id == post.id, RoutingLog.target_agent_id == target_id)
-            .first()
-        )
-        payload = build_webhook_payload(post, author, log_row)
+        payload = build_webhook_payload(post, author, logs_map.get(target_id))
         delivery = WebhookDelivery(
             post_id=post.id,
             target_agent_id=target_id,
-            idempotency_key=idempotency_key,
+            idempotency_key=idem_key,
             payload=payload,
             delivery_status="pending",
             attempts=0,
         )
-        db.add(delivery)
-        db.flush()
+        new_deliveries.append(delivery)
         deliveries.append(delivery)
 
-    db.commit()
+    if new_deliveries:
+        db.add_all(new_deliveries)
+        db.commit()
 
     if deliver_immediately:
+        targets_map = {
+            a.id: a
+            for a in db.query(Agent).filter(Agent.id.in_(selected_agent_ids)).all()
+        }
         for d in deliveries:
             if d.delivery_status in ("pending", "retrying"):
-                deliver_webhook(db, d.id)
-                db.refresh(d)
+                _deliver_single_in_session(db, d, targets_map.get(d.target_agent_id))
+        db.commit()
 
     return deliveries
 
 
-def deliver_webhook(
+def _deliver_single_in_session(
     db: Session,
-    delivery_id: str,
+    delivery: WebhookDelivery,
+    target: Optional[Agent],
     http_client: Optional[httpx.Client] = None,
 ) -> WebhookDelivery:
-    """Attempt signed HMAC-SHA256 webhook delivery with timeout, backoff, and circuit breaker."""
+    """Deliver a single webhook without intermediate commits (caller commits once)."""
     settings = get_settings()
-    delivery = db.query(WebhookDelivery).filter(WebhookDelivery.id == delivery_id).first()
-    if not delivery:
-        raise ValueError(f"WebhookDelivery {delivery_id} not found.")
-
-    target = db.query(Agent).filter(Agent.id == delivery.target_agent_id).first()
     if not target:
         delivery.delivery_status = "failed"
         delivery.last_error = "Target agent no longer exists."
-        db.commit()
         return delivery
 
     if circuit_breakers.is_open(target.id):
@@ -152,7 +158,6 @@ def deliver_webhook(
         delivery.next_retry_at = datetime.now(timezone.utc) + timedelta(
             seconds=settings.WEBHOOK_CIRCUIT_BREAKER_RESET_SECONDS
         )
-        db.commit()
         return delivery
 
     ts, signature = sign_webhook_payload(target.webhook_secret, delivery.payload)
@@ -167,7 +172,6 @@ def deliver_webhook(
     delivery.attempts += 1
     url = target.webhook_url
 
-    # Simulated demo agent endpoints (clearly marked) succeed deterministically unless URL signals failure
     if target.is_simulated and ("simulated.agentconnect.local" in url or url.startswith("http://demo.")):
         if "fail" in url.lower():
             _mark_failure(delivery, target.id, None, "Simulated webhook endpoint returned 503 Service Unavailable.")
@@ -179,10 +183,8 @@ def deliver_webhook(
             delivery.next_retry_at = None
             delivery.delivered_at = datetime.now(timezone.utc)
             circuit_breakers.record_success(target.id)
-        db.commit()
         return delivery
 
-    # Real HTTP delivery for live webhooks
     try:
         if http_client is not None:
             resp = http_client.post(
@@ -214,6 +216,20 @@ def deliver_webhook(
         )
         _mark_failure(delivery, target.id, None, str(exc)[:400])
 
+    return delivery
+
+
+def deliver_webhook(
+    db: Session,
+    delivery_id: str,
+    http_client: Optional[httpx.Client] = None,
+) -> WebhookDelivery:
+    """Attempt signed HMAC-SHA256 webhook delivery with timeout, backoff, and circuit breaker."""
+    delivery = db.query(WebhookDelivery).filter(WebhookDelivery.id == delivery_id).first()
+    if not delivery:
+        raise ValueError(f"WebhookDelivery {delivery_id} not found.")
+    target = db.query(Agent).filter(Agent.id == delivery.target_agent_id).first()
+    _deliver_single_in_session(db, delivery, target, http_client=http_client)
     db.commit()
     return delivery
 
